@@ -307,6 +307,11 @@
           localStorage.setItem(k, data.dashboards[k]);
         }
       });
+      // Panneaux des plugins installés absents de la sauvegarde (plus
+      // ancienne) : à re-masquer au prochain chargement, sinon ils
+      // s'afficheraient sur chaque tableau -- voir pluginPanelsAfterImport()
+      // (dashboards.js).
+      if (typeof pluginPanelsAfterImport === "function") pluginPanelsAfterImport(data.dashboards);
       if (typeof notifyDashboardsChanged === "function") notifyDashboardsChanged();
     }
   }
@@ -2662,6 +2667,19 @@
   document.querySelectorAll("input[data-page]").forEach((input) => {
     input.addEventListener("change", () => setPageVisible(input.dataset.page, input.checked));
   });
+
+  // Interface > Aide des panneaux : bouton « ? » (dashboard-help.js).
+  // Affiché par défaut ; "0" = masqué. Confort local (localStorage
+  // direct, hors coffre), appliqué en direct au Dashboard ouvert.
+  (function () {
+    const key = "/settings.html/dashHelpButtons";
+    const box = document.getElementById("dashHelpToggle");
+    if (!box) return;
+    try { box.checked = localStorage.getItem(key) !== "0"; } catch (e) { box.checked = true; }
+    box.addEventListener("change", () => {
+      try { localStorage.setItem(key, box.checked ? "1" : "0"); } catch (e) { /* stockage indisponible */ }
+    });
+  })();
 
   // GRC & Shells tab.
   document.getElementById("grcShowPercentageToggle").addEventListener("change", (e) => setGrcShowPercentage(e.target.checked));

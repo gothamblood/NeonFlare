@@ -181,9 +181,12 @@
     // this listener. Poll the raw registry instead -- cheap (one string
     // compare a second) and catches every add/rename/remove regardless
     // of whether the message got through.
-    let lastDashboardsSnapshot = localStorage.getItem(DASHBOARDS_KEY);
+    // Le choix Activer / Désactiver d'un plugin (/settings.html/plugins)
+    // montre ou masque son tableau : surveillé avec le registre.
+    const dashboardsSnapshot = () => localStorage.getItem(DASHBOARDS_KEY) + "|" + localStorage.getItem("/settings.html/plugins");
+    let lastDashboardsSnapshot = dashboardsSnapshot();
     setInterval(() => {
-      const current = localStorage.getItem(DASHBOARDS_KEY);
+      const current = dashboardsSnapshot();
       if (current !== lastDashboardsSnapshot) {
         lastDashboardsSnapshot = current;
         renderDashboardNavItems();
@@ -211,6 +214,7 @@
     // get an alias so ?page=grc / loadPage('grc') still resolve correctly.
     const PAGE_ALIASES = {
       dashboard: "project/dashboard",
+      market: "project/market",
       topology: "project/topology",
       pentest: "project/pentest",
       "GothamBlood-tech": "project/neonflare-technology",

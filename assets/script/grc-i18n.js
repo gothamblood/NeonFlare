@@ -1957,6 +1957,16 @@ Object.assign(I18N_DICT, {
   "grc.pentest.csv.severity": { fr: "severite", en: "severity" },
   "grc.pentest.csv.status": { fr: "statut", en: "status" },
   "grc.pentest.csv.owner": { fr: "responsable", en: "owner" },
+  "grc.pentest.links.title": { fr: "Liens GRC", en: "GRC links" },
+  "grc.pentest.links.none": { fr: "Aucun lien GRC — « Modifier » pour relier ce finding à des contrôles, l'Annexe A, des actifs ou des risques.", en: "No GRC link — \"Edit\" to link this finding to controls, Annex A, assets or risks." },
+  "grc.pentest.links.deleted": { fr: "à relier (élément supprimé)", en: "to relink (deleted item)" },
+  "grc.pentest.vuln.send": { fr: "→ Envoyer au registre des vulnérabilités", en: "→ Send to the vulnerability register" },
+  "grc.pentest.vuln.sendTitle": { fr: "Crée une vulnérabilité (source pentest) avec titre, CVSS, responsable, actifs et risque ; le suivi de correction et le SLA se font ensuite dans le registre.", en: "Creates a vulnerability (pentest source) with title, CVSS, owner, assets and risk; remediation tracking and SLA then happen in the register." },
+  "grc.pentest.vuln.linked": { fr: "Vulnérabilité :", en: "Vulnerability:" },
+  "grc.pentest.vuln.deleted": { fr: "(la vulnérabilité liée a été supprimée)", en: "(the linked vulnerability was deleted)" },
+  "grc.pentest.vuln.column": { fr: "Vulnérabilité", en: "Vulnerability" },
+  "grc.pentest.vuln.note": { fr: "Créée depuis le finding pentest « {title} » (mission « {engagement} »).", en: "Created from pentest finding \"{title}\" (engagement \"{engagement}\")." },
+  "grc.vulnerabilites.links.sourceFinding": { fr: "Finding pentest d'origine :", en: "Originating pentest finding:" },
 
   /* ================================================================ *
    *  Ressources externes -- modèles/clauses tiers (conformité, Loi 25,

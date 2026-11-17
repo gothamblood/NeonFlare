@@ -208,7 +208,7 @@ function initDashboardLayout(dashboardId) {
 
   document.querySelectorAll(".dash-panel-header").forEach((header) => {
     header.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".dash-collapse-btn")) return;
+      if (e.target.closest(".dash-collapse-btn, .dash-help-btn")) return;
       const panel = header.closest(".dash-panel");
       detach(panel);
       const rootRect = root.getBoundingClientRect();

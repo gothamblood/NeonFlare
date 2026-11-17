@@ -72,6 +72,12 @@ const GRC_LINK_TYPES = {
   document: { key: "/grc/documents/registry", pageFile: "documentation.html", tab: "registre", list: "renderGrcDocumentsList", label: (e) => e.title, name: _L("Document", "Document") },
   // Constat d'audit (entité virtuelle : audits[].findings[], id "auditId:findingId")
   finding: { virtual: "finding", pageFile: "conformite.html", tab: "ecarts", label: (e) => e.text || e.id, name: _L("Constat d'audit", "Audit finding") },
+  // Finding pentest (entité virtuelle : engagements[].findings[] du suivi
+  // pentest, project/pentest.html ; id "engagementId:findingId"). Le lien
+  // ouvre la mission (deep-link du registre des engagements).
+  pentestFinding: { virtual: "pentestFinding", pageFile: "../project/pentest.html",
+    href: (id) => "#" + encodeURIComponent(String(id).split(":")[0]),
+    label: (e) => (e.title || e.id) + (e.engagementName ? " — " + e.engagementName : ""), name: _L("Finding pentest", "Pentest finding") },
   // Catalogue Annexe A (statique) et décisions DDA
   annex: { virtual: "annex", pageFile: "controles.html", tab: "soa", label: (e) => (typeof grcAnnexLabel === "function" ? grcAnnexLabel(e.id) : e.id), name: _L("Contrôle Annexe A", "Annex A control") },
   soa: { key: GRC_SOA_KEY, pageFile: "controles.html", tab: "soa", label: (e) => (typeof grcAnnexLabel === "function" ? grcAnnexLabel(e.id) : e.id), name: _L("Décision DDA", "SoA decision") },
@@ -186,6 +192,11 @@ const GRC_LINKS = [
   { from: "metric", path: "objectifId", to: "objectif" },
   { from: "metric", path: "controlId", to: "control" },
   { from: "processing", path: "recipientSupplierIds", to: "supplier", multi: true },
+  // Findings pentest -> GRC (contrôle en défaut, Annexe A, actifs, risques).
+  { from: "pentestFinding", path: "controlIds", to: "control", multi: true },
+  { from: "pentestFinding", path: "annexIds", to: "annex", multi: true },
+  { from: "pentestFinding", path: "assetIds", to: "asset", multi: true },
+  { from: "pentestFinding", path: "riskIds", to: "risk", multi: true },
 
   // Fiches — Contexte
   { from: "exigence", path: "partieId", to: "pp" },
@@ -389,7 +400,12 @@ function grcLinksCtx() {
       if (!def) return (byType[type] = []);
       let list;
       if (def.virtual === "annex") list = typeof GRC_ANNEX_A !== "undefined" ? GRC_ANNEX_A : [];
-      else if (def.virtual === "finding") {
+      else if (def.virtual === "pentestFinding") {
+        list = [];
+        _grcLinksReadKey("/pentest/engagements").forEach((eng) => (Array.isArray(eng.findings) ? eng.findings : []).forEach((f) => {
+          if (f && f.id) list.push(Object.assign({}, f, { id: eng.id + ":" + f.id, findingId: f.id, engagementId: eng.id, engagementName: eng.name || "" }));
+        }));
+      } else if (def.virtual === "finding") {
         list = [];
         ctx.list("audit").forEach((a) => (a.findings || []).forEach((f) => {
           if (f && f.id) list.push(Object.assign({}, f, { id: a.id + ":" + f.id, auditId: a.id }));
@@ -479,6 +495,10 @@ const GRC_LINK_FIELD_LABELS = {
   "metric.objectifId": _L("Objectif mesuré", "Measured objective"),
   "metric.controlId": _L("Contrôle mesuré", "Measured control"),
   "processing.recipientSupplierIds": _L("Fournisseurs destinataires", "Recipient suppliers"),
+  "pentestFinding.controlIds": _L("Contrôles en défaut", "Failed controls"),
+  "pentestFinding.annexIds": _L("Contrôles Annexe A", "Annex A controls"),
+  "pentestFinding.assetIds": _L("Actifs touchés", "Affected assets"),
+  "pentestFinding.riskIds": _L("Risques concrétisés ou aggravés", "Materialized or increased risks"),
   "continuity.processId": _L("Processus couvert (cartographie)", "Covered process (process map)"),
   "continuity.biaId": _L("BIA lié", "Linked BIA"),
   "bia.processId": _L("Processus analysé (cartographie)", "Analysed process (process map)"),
@@ -583,6 +603,7 @@ function grcLinksHref(type, id) {
   const def = _grcLinksResolveType(type);
   if (!def) return "#";
   const base = grcLinksBase() + def.pageFile;
+  if (def.href) return base + def.href(id);
   if (def.fiche || def.virtual) return base + "#fiche-" + def.tab;
   if (type === "soa") return base + "#fiche-soa";
   return base + "#" + encodeURIComponent(id);
@@ -873,7 +894,7 @@ function grcLinksRiskToTreat(risk, ctx) {
   return false;
 }
 
-/* ---------- M4 : ruptures T1–T23 ------------------------------------- */
+/* ---------- M4 : ruptures T1–T24 ------------------------------------- */
 
 const GRC_RUPTURES = [
   { code: "T1", sev: "high", label: _L("Enjeu de priorité haute sans risque", "High-priority stake without risk"), type: "enjeu",
@@ -940,6 +961,11 @@ const GRC_RUPTURES = [
     test: (ctx, idx) => ctx.list("processus").filter((p) => (p.criticite === "vital" || p.criticite === "critique") && !(idx["processus:" + p.id] || []).some((r) => r.fromType === "bia")) },
   { code: "T23", sev: "medium", label: _L("BIA d'un processus vital ou critique sans impacts dans le temps", "BIA of a vital or critical process without time-based impacts"), type: "bia",
     test: (ctx) => ctx.list("bia").filter((p) => (p.criticality === "vital" || p.criticality === "critique") && !_grcLinksHasTimeline(p)) },
+  // Un contrôle déclaré « implémenté » alors qu'un finding pentest élevé ou
+  // critique (CVSS >= 7) toujours ouvert le désigne comme en défaut.
+  { code: "T24", sev: "high", label: _L("Contrôle « implémenté » contredit par un finding pentest ouvert (élevé ou critique)", "\"Implemented\" control contradicted by an open pentest finding (high or critical)"), type: "control",
+    test: (ctx, idx) => ctx.list("control").filter((c) => c.status === "implemente" && (idx["control:" + c.id] || []).some((r) =>
+      r.fromType === "pentestFinding" && (r.entity.status || "ouvert") === "ouvert" && Number(r.entity.cvssScore) >= 7)) },
 ];
 
 // Au moins un horizon d'impact noté (BIA dans le temps, grc-normes N2).

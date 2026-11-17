@@ -1,0 +1,242 @@
+/* Marketplace des plugins (project/market.html, assets/script/market.js). */
+
+.market-shell {
+  position: relative;
+  z-index: 1;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  box-sizing: border-box;
+}
+
+.market-root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.market-title {
+  margin: 0;
+  color: var(--accent);
+}
+
+.market-intro,
+.market-privacy,
+.market-hint {
+  margin: 0;
+  color: #bbb;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.market-privacy {
+  font-size: 0.8rem;
+  color: #999;
+}
+
+.market-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.market-section {
+  margin: 0.6rem 0 0;
+  font-size: 1.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 0.3rem;
+  flex: 1 1 auto;
+}
+
+/* Commande à coller dans un terminal (Installer / Mettre à jour / Désinstaller) */
+.market-cmd {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.market-cmd[hidden] {
+  display: none;
+}
+
+.market-cmd-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.market-cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.market-cmd-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: #0b0b0f;
+  color: #e6e6e6;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 0.8rem;
+}
+
+/* Installés + catalogue dans UNE grille : les deux conteneurs s'effacent,
+   leurs cartes sont des éléments de la grille commune (côte à côte). */
+.market-subgrid {
+  display: contents;
+}
+
+/* Messages (aucun plugin, catalogue non configuré, erreur) : toute la largeur. */
+.market-grid-all .market-hint,
+.market-grid-all .market-status {
+  grid-column: 1 / -1;
+}
+
+.market-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border: 1px solid #333;
+  border-radius: 10px;
+  background: rgba(10, 12, 24, 0.7);
+  min-width: 0;
+}
+
+.market-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.market-icon {
+  width: 48px;
+  height: 48px;
+  max-width: 48px;
+  max-height: 48px;
+  object-fit: contain;
+  flex: 0 0 48px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.market-icon-empty {
+  border: 1px dashed #444;
+}
+
+.market-card-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.market-name {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.market-version {
+  font-size: 0.78rem;
+  color: #999;
+}
+
+.market-badge {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid #555;
+  color: #ccc;
+  white-space: nowrap;
+}
+
+.market-badge-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.market-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #ddd;
+  overflow-wrap: anywhere;
+}
+
+.market-perms-title {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #999;
+}
+
+.market-perms {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  color: #ccc;
+}
+
+.market-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+
+.market-note-warn {
+  color: #ffb347;
+}
+
+.market-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+}
+
+.market-btn-wipe,
+.market-btn-uninstall {
+  border-color: #7a3b3b;
+}
+
+.market-status {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  border: 1px solid #444;
+  background: rgba(255, 255, 255, 0.04);
+  overflow-wrap: anywhere;
+}
+
+.market-status[hidden] {
+  display: none;
+}
+
+.market-status-ok { border-color: #2f9e44; }
+.market-status-info { border-color: var(--accent); }
+.market-status-warn { border-color: #ffb347; color: #ffd8a8; }
+.market-status-error { border-color: #e03131; color: #ffc9c9; }
+
+.market-status a {
+  color: var(--accent);
+}
+
+.market-note-error {
+  color: #ff8787;
+}

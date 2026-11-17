@@ -33,12 +33,27 @@ const DASHBOARD_SECTIONS = [
   { key: "panelGrc", label: "Couverture GRC (panneau)", i18nKey: "dash.panel.grcPanel" },
   { key: "grcHeaderStatus", label: "Couverture GRC (en-tête)", i18nKey: "dash.panel.grcHeader" },
   { key: "panelUpcomingReviews", label: "Prochaines revues", i18nKey: "dash.panel.upcomingReviews" },
+  // Les 5 panneaux OSINT sont devenus un plugin le 2026-11-13 (Plus ›
+  // Marketplace) : ils s'ajoutent ci-dessous quand le plugin est activé.
 ];
+
+// Panneaux des plugins ACTIVÉS (plugins/loader.js, chargé avant ce
+// fichier) : ajoutés en fin de liste, label { fr, en }. Un plugin
+// désactivé n'apporte aucune section (son panneau n'existe pas).
+if (typeof window.NeonFlarePlugins === "object" && window.NeonFlarePlugins) {
+  window.NeonFlarePlugins.dashboardSections().forEach((s) => {
+    if (!DASHBOARD_SECTIONS.some((c) => c.key === s.key)) DASHBOARD_SECTIONS.push(s);
+  });
+}
 
 // Guarded on `grcT` (dashboards.js is loaded on index.html, dashboard.html
 // and settings.html -- all three already load i18n.js too, but this
 // keeps the fallback explicit rather than assuming it).
 function dashSectionLabel(section) {
+  if (section.label && typeof section.label === "object") {
+    const lang = typeof getSavedLang === "function" ? getSavedLang() : "fr";
+    return section.label[lang] || section.label.fr || section.key;
+  }
   return (section.i18nKey && typeof grcT === "function") ? grcT(section.i18nKey) : section.label;
 }
 
@@ -50,10 +65,25 @@ function getRawExtraDashboards() {
   }
 }
 
+// Tableau proposé par un plugin installé mais DÉSACTIVÉ : masqué des listes
+// (menu latéral, ☰ Dashboards, Paramètres) sans être supprimé -- désactiver
+// ne supprime rien ; il revient tel quel à la réactivation. Les écritures
+// passent toujours par getRawExtraDashboards(), qui le garde.
+function disabledPluginDashboardIds() {
+  const P = window.NeonFlarePlugins;
+  if (typeof P !== "object" || !P) return [];
+  try {
+    return P.list().filter((p) => p.dashboard && p.dashboard.id && !p.enabled).map((p) => p.dashboard.id);
+  } catch (e) {
+    return [];
+  }
+}
+
 function getDashboards() {
   const raw = getRawExtraDashboards();
   const defaultOverride = raw.find((d) => d.id === "default");
-  const others = raw.filter((d) => d.id !== "default");
+  const off = disabledPluginDashboardIds();
+  const others = raw.filter((d) => d.id !== "default" && off.indexOf(d.id) === -1);
   return [defaultOverride ? { id: "default", name: defaultOverride.name } : DEFAULT_DASHBOARD, ...others];
 }
 
@@ -72,11 +102,18 @@ function notifyDashboardsChanged() {
   }
 }
 
+// Un tableau créé par l'utilisateur (« ☰ Dashboards › + », ou Paramètres)
+// part VIDE depuis 2026-11-10 : toutes les sections masquées, on choisit
+// ensuite ses panneaux par « ☰ Panneaux ». (Avant : tout affiché, ce qui
+// devenait trop chargé avec l'arrivée des panneaux OSINT.) Les tableaux
+// préconstruits (NEW_USER_DASHBOARDS, tableau proposé par un plugin)
+// gardent leur propre liste.
 function addDashboard(name) {
   const id = "dash-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const raw = getRawExtraDashboards();
   raw.push({ id, name });
   saveExtraDashboards(raw);
+  localStorage.setItem(hiddenSectionsKey(id), JSON.stringify(DASHBOARD_SECTIONS.map((s) => s.key)));
   notifyDashboardsChanged();
   return id;
 }
@@ -129,6 +166,11 @@ const DEFAULT_DASHBOARD_HIDDEN_SECTIONS = ["panelFs", "panelNetwork", "panelDevS
      File Explorer       Explorateur
      GRC & Website       Couverture GRC (panneau, en-tête), Prochaines
                          revues, Website
+   (Le tableau « OSINT », ajouté le 2026-11-04, n'est plus créé ici depuis
+   que l'OSINT est un plugin, 2026-11-13 : le Marketplace le propose à
+   l'activation du plugin. Un tableau « seed-osint » déjà enregistré reste
+   en place ; masqué des listes quand le plugin est installé mais désactivé
+   (disabledPluginDashboardIds), vide si le plugin n'est pas installé.)
    Tout panneau non cité (ex. DevSecOps) est masqué, et reste activable
    par « ☰ Panneaux » ou Paramètres > Sections du Dashboard.
 
@@ -199,6 +241,110 @@ function setDashboardSectionVisible(dashboardId, key, visible) {
   localStorage.setItem(hiddenSectionsKey(dashboardId), JSON.stringify(hidden));
 }
 
+/* Ancienne migration du tableau « OSINT » (migrateOsintDashboard /
+   osintMigrationAfterImport, 2026-11-04) : retirée le 2026-11-13 avec le
+   passage de l'OSINT en plugin. La migration générique ci-dessous la
+   remplace ; elle reprend /settings.html/osintPanelsMigrated (legacySeenKey
+   du manifeste OSINT) pour garder les choix d'affichage existants. */
+
+/* Panneaux des plugins (spec/plugins/PLAN.md). Même problème que l'OSINT
+   ci-dessus : un tableau enregistré ne liste que ses sections MASQUÉES,
+   donc le panneau d'un plugin qu'on vient d'activer s'afficherait sur
+   chaque tableau. La première fois qu'un panneau de plugin activé est vu
+   (PLUGIN_PANELS_SEEN_KEY = { "<plugin>": ["panelX", …] }), il est masqué
+   partout, sauf sur le tableau proposé par ce plugin s'il existe déjà.
+   Désactiver puis réactiver ne le re-masque pas : il est déjà « vu ». */
+const PLUGIN_PANELS_SEEN_KEY = "/settings.html/pluginPanelsSeen";
+
+function _readPluginPanelsSeen() {
+  try {
+    const s = JSON.parse(localStorage.getItem(PLUGIN_PANELS_SEEN_KEY) || "{}");
+    return s && typeof s === "object" && !Array.isArray(s) ? s : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function migratePluginPanels(justSeeded) {
+  if (typeof window.NeonFlarePlugins !== "object" || !window.NeonFlarePlugins) return;
+  try {
+    const seen = _readPluginPanelsSeen();
+    let changed = false;
+    window.NeonFlarePlugins.list().filter((p) => p.enabled).forEach((p) => {
+      let done = Array.isArray(seen[p.id]) ? seen[p.id] : null;
+      // Panneaux qui existaient déjà dans le cœur avant de devenir un plugin
+      // (manifeste : legacySeenKey) : déjà « vus », les choix de l'utilisateur
+      // sur chaque tableau sont gardés tels quels.
+      if (!done && p.legacySeenKey) {
+        try {
+          const legacy = JSON.parse(localStorage.getItem(p.legacySeenKey) || "null");
+          if (Array.isArray(legacy)) done = legacy.filter((k) => typeof k === "string");
+        } catch (e) { /* illisible : comme jamais vu */ }
+      }
+      if (!done) done = [];
+      const fresh = p.panels.map((x) => x.key).filter((k) => done.indexOf(k) === -1);
+      if (!fresh.length) return;
+      if (!justSeeded) {
+        const own = p.dashboard ? p.dashboard.id : null;
+        getDashboards().forEach((d) => {
+          fresh.forEach((k) => {
+            const hidden = getHiddenDashboardSections(d.id).indexOf(k) !== -1;
+            const show = d.id === own && p.dashboard.visible.indexOf(k) !== -1;
+            if (show && hidden) setDashboardSectionVisible(d.id, k, true);
+            else if (!show && !hidden) setDashboardSectionVisible(d.id, k, false);
+          });
+        });
+      }
+      seen[p.id] = done.concat(fresh);
+      changed = true;
+    });
+    if (changed) localStorage.setItem(PLUGIN_PANELS_SEEN_KEY, JSON.stringify(seen));
+  } catch (e) {
+    // stockage bloqué : rien à migrer
+  }
+}
+
+// V4 : à l'activation, le Marketplace PROPOSE de créer le tableau du plugin.
+// Renvoie l'id du tableau (existant ou créé), ou null si le plugin n'en
+// propose pas / n'est pas activé.
+function createPluginDashboard(pluginId) {
+  if (typeof window.NeonFlarePlugins !== "object" || !window.NeonFlarePlugins) return null;
+  const p = window.NeonFlarePlugins.get(pluginId);
+  if (!p || !p.dashboard || !window.NeonFlarePlugins.isEnabled(pluginId)) return null;
+  const raw = getRawExtraDashboards();
+  if (!raw.some((d) => d.id === p.dashboard.id)) {
+    const all = DASHBOARD_SECTIONS.map((s) => s.key);
+    p.panels.forEach((x) => { if (all.indexOf(x.key) === -1) all.push(x.key); });
+    localStorage.setItem(hiddenSectionsKey(p.dashboard.id),
+      JSON.stringify(all.filter((k) => p.dashboard.visible.indexOf(k) === -1)));
+    raw.push({ id: p.dashboard.id, name: p.dashboard.name });
+    saveExtraDashboards(raw);
+    notifyDashboardsChanged();
+  }
+  return p.dashboard.id;
+}
+
+// Après l'import d'une sauvegarde (settings.js) : un panneau de plugin que la sauvegarde ne
+// mentionne nulle part redevient « jamais vu », donc masqué partout au
+// prochain chargement au lieu de s'afficher sur chaque tableau.
+function pluginPanelsAfterImport(dashboardsData) {
+  if (typeof window.NeonFlarePlugins !== "object" || !window.NeonFlarePlugins) return;
+  try {
+    const lists = Object.keys(dashboardsData)
+      .filter((k) => k.indexOf("/settings.html/hiddenDashboardSections") === 0)
+      .map((k) => String(dashboardsData[k]));
+    const seen = {};
+    window.NeonFlarePlugins.list().forEach((p) => {
+      seen[p.id] = p.panels.map((x) => x.key).filter((k) => lists.some((l) => l.indexOf('"' + k + '"') !== -1));
+    });
+    localStorage.setItem(PLUGIN_PANELS_SEEN_KEY, JSON.stringify(seen));
+  } catch (e) {
+    // stockage bloqué
+  }
+}
+
 // Chargé par index.html, dashboard.html et settings.html : le premier
 // chargement d'un nouvel utilisateur crée ses tableaux préconstruits.
-seedNewUserDashboards();
+(function () {
+  migratePluginPanels(seedNewUserDashboards());
+})();

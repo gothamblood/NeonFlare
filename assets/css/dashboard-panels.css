@@ -414,6 +414,7 @@ body:has(#panelNetwork.dash-section-off) #dragonSlot > .hud-status {
 .dash-panel-log,
 .dash-panel-grc,
 .dash-panel-reviews,
+.dash-panel-plugin,
 .dash-panel-fs {
   flex: 0 0 auto;
 }
@@ -723,4 +724,113 @@ body:has(#panelNetwork.dash-section-off) #dragonSlot > .hud-status {
 .dash-grc-todo .grc-todo-detail,
 .dash-grc-todo .grc-fiche-hint {
   opacity: 0.7;
+}
+
+/* Aide « ? » des panneaux (assets/script/dashboard-help.js, 2026-11-10) */
+.dash-help-btn {
+  margin-left: auto; /* pousse « ? » contre « – », à droite de l'en-tête */
+  width: 20px;
+  height: 20px;
+  line-height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+.dash-help-btn:hover,
+.dash-help-btn:focus-visible {
+  background: var(--accent-glow);
+  opacity: 1;
+}
+.dash-panel-header .dash-help-btn { cursor: help; }
+
+.dash-help-modal {
+  max-width: 620px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  color: #ddd;
+  line-height: 1.5;
+}
+.dash-help-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dash-help-section { margin: 0 0 1rem; }
+.dash-help-h {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-family: monospace;
+}
+.dash-help-p { margin: 0; }
+.dash-help-list { margin: 0; padding-left: 1.3rem; }
+.dash-help-list li { margin-bottom: 0.3rem; }
+.dash-help-common {
+  margin: 0.5rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+body.dash-help-off .dash-help-btn { display: none; }
+
+/* Tableau sans panneau (tableau neuf, vide par défaut depuis 2026-11-10) */
+.dash-empty-hint {
+  margin: 2rem auto;
+  max-width: 520px;
+  padding: 1rem 1.2rem;
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  text-align: center;
+  color: #cfd6e6;
+  background: rgba(5, 8, 20, 0.85);
+  backdrop-filter: blur(4px);
+}
+.dash-empty-hint[hidden] { display: none; }
+
+/* Panneaux des plugins (plugins/loader.js, 2026-11-13) : une rangée par
+   plugin activé, deux panneaux par ligne (comme l'ancienne rangée OSINT) ; un
+   panneau déclaré `wide` prend toute la largeur. Non positionnée, comme
+   .dash-row-top : un panneau déplacé se détache par rapport à
+   .network-shell. Le contenu de chaque panneau est stylé par le plugin. */
+.dash-row-plugin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  align-items: stretch;
+}
+.dash-row-plugin > .dash-panel {
+  min-width: 0;
+}
+.dash-row-plugin > .dash-panel.collapsed {
+  align-self: start;
+}
+.dash-row-plugin > .dash-panel-plugin-wide {
+  grid-column: 1 / -1;
+}
+.dash-row-plugin:not(:has(> .dash-panel:not(.dash-section-off):not(.dash-positioned) ~ .dash-panel:not(.dash-section-off):not(.dash-positioned))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dash-row-plugin:not(:has(> .dash-panel:not(.dash-section-off))) {
+  display: none;
+}
+@media (max-width: 900px) {
+  .dash-row-plugin {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

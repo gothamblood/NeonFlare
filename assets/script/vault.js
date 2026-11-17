@@ -25,6 +25,10 @@ const VAULT_PROTECTED_EXACT_KEYS = [
   "/settings.html/topologyHiddenSeed",
   "/settings.html/topologyTitleOverrides",
   "/grc/actifs/registry",
+  // Inventaire OSINT : le plugin OSINT (2026-11-13) le déclare aussi ; gardé
+  // ici pour que des données d'avant le plugin restent chiffrées / déchiffrées
+  // par le coffre même si le plugin n'est pas installé.
+  "/dashboard.html/osintInventory",
   "/grc/analyse-risques/registry",
   "/grc/traitement-risques/registry",
   "/grc/incidents/registry",
@@ -57,9 +61,17 @@ let vaultCache = {}; // protected localStorage key -> decrypted string value
 // persistée dans localStorage.
 let _vaultPending = new Set();
 
+// Plugins (plugins/loader.js) : /plugins/<id>/secure/… toujours chiffré,
+// plus les clés existantes que chaque plugin INSTALLÉ déclare dans
+// permissions.vault (config/plugins.js) -- même désactivé, pour que ses
+// données ne repassent jamais en clair.
+const VAULT_PROTECTED_PLUGIN_RE = /^\/plugins\/[a-z0-9][a-z0-9-]*\/secure\//;
+
 function vaultIsProtectedKey(key) {
   return VAULT_PROTECTED_EXACT_KEYS.indexOf(key) !== -1 || key.indexOf(VAULT_PROTECTED_PREFIX) === 0 ||
-    key.indexOf(VAULT_PROTECTED_PREFIX_FICHES) === 0;
+    key.indexOf(VAULT_PROTECTED_PREFIX_FICHES) === 0 || VAULT_PROTECTED_PLUGIN_RE.test(key) ||
+    (typeof window.NeonFlarePlugins === "object" && window.NeonFlarePlugins !== null &&
+      window.NeonFlarePlugins.vaultKeys().indexOf(key) !== -1);
 }
 
 function vaultIsFeatureEnabled() {

@@ -17,6 +17,7 @@
         setDashboardSectionVisible(currentDashboardId, key, cb.checked);
         const el = document.getElementById(key);
         if (el) el.classList.toggle("dash-section-off", !cb.checked);
+        if (typeof updateDashEmptyHint === "function") updateDashEmptyHint();
       });
       row.appendChild(cb);
       row.appendChild(document.createTextNode(dashSectionLabel(section)));

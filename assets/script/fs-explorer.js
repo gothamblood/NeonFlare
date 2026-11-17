@@ -30,34 +30,16 @@
     pwsh: { basePort: 7701, label: "PowerShell" },
   };
 
-  /* Capture terminal size. We read a shell pane by attaching a
-     short-lived ttyd WebSocket to the SAME tmux session the browser
-     terminal shows, then screen-scraping the result between our own
-     markers. tmux renders one screen shared by all clients, so:
-       - width must beat the browser client so our lines don't wrap
-         (tmux soft-wraps at pane width and we can't tell a soft wrap
-         from a real newline);
-       - a TAB delimiter is out -- tmux expands tabs to spaces;
-       - output must fit WITHOUT scrolling, otherwise the 2-line prompt
-         redraws mid-stream and corrupts records.
-     Hence: wide-ish, tall-ish, a printable multi-char field delimiter,
-     a `clear` before long commands, and a hard entry cap. The visible
-     pane briefly resizes to this while we're attached (tmux
-     window-size "largest", see scripts/ttyd-shells.sh) -- accepted for
-     P1, documented in spec/fs-explorer/03-architecture.md §3. */
-  var CAP_COLS = 220;
-  var CAP_ROWS = 100;
+  /* Capture plumbing (terminal size, timing, ANSI stripping, the
+     marker-wrapped runCapture) lives in ttyd-capture.js since
+     2026-11-10, shared with the OSINT collector. Aliased here so the
+     rest of this file is unchanged. */
+  var CAP_COLS = TtydCapture.CAP_COLS;
+  var CAP_ROWS = TtydCapture.CAP_ROWS;
   var LISTING_CAP = 90; // entries per directory before truncation
   var SEP = "|@|"; // field delimiter inside a listing record
 
-  // Per-shell-family capture timing. PowerShell + PSReadLine redraws the
-  // input line character by character (syntax highlighting), so a long
-  // command's echo streams slowly -- it needs a longer settle before we
-  // send and a longer stall window before we give up.
-  var SHELL_TIMING = {
-    posix: { settleMs: 300, openFallbackMs: 800, stallMs: 2000, clearWaitMs: 400 },
-    powershell: { settleMs: 550, openFallbackMs: 1800, stallMs: 3500, clearWaitMs: 900 },
-  };
+  var SHELL_TIMING = TtydCapture.SHELL_TIMING;
 
   // find -printf: one record per line, fields joined by SEP, name is
   // field 7 and link target field 8 (empty for non-links). Literal
@@ -237,14 +219,7 @@
     return j <= 0 ? "/" : tt.slice(0, j);
   }
 
-  function stripAnsi(s) {
-    return s
-      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "") // OSC (title, ...)
-      .replace(/\x1b\([AB0]/g, "") // charset select (\x1b(B etc.)
-      .replace(/\x1b[@-Z\\-_]/g, "") // other 2-char escapes
-      .replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, "") // CSI
-      .replace(/[\x01-\x08\x0b\x0c\x0e-\x1f]/g, ""); // C0 except \t \n \0
-  }
+  var stripAnsi = TtydCapture.stripAnsi;
 
   function looksBinary(s) {
     if (s.indexOf("\u0000") !== -1) return true;
@@ -339,236 +314,11 @@
 
   // ------------------------------------------------------------------
   // Transport: run a command in a pane and capture its output
+  // (ttyd-capture.js)
   // ------------------------------------------------------------------
-  function encodeInput(text) {
-    var body = new TextEncoder().encode(text);
-    var frame = new Uint8Array(body.length + 1);
-    frame[0] = 48; // ttyd INPUT ('0')
-    frame.set(body, 1);
-    return frame;
-  }
-
-  // Pull the block between our begin/end marker lines out of the
-  // captured screen text. Each marker sits alone on its line; the
-  // echoed command mentions them only mid-line, so an exact match on
-  // the trimmed line can't hit the echo. Lines that don't parse (the
-  // prompt, the echoed command) are simply left in `output` for the
-  // caller's own record filter to skip.
-  // Matching B/E as a SUFFIX rather than the whole trimmed line, on
-  // both ends, is deliberate: the typed command itself (the `printf
-  // 'B\n'; { cmd; } ...` wrapper) is long enough to wrap onto a second
-  // screen row when it's echoed back, and the cursor-repositioning
-  // escape sequence tmux emits at that wrap point leaves no literal
-  // newline once stripAnsi runs -- so the tail of that echoed line can
-  // end up glued directly onto the real "B" marker's own output line
-  // with nothing separating them. An exact-equality match on B then
-  // never fires: bi stays unset for the rest of the scan, every real
-  // line (including the one carrying the end marker) gets silently
-  // skipped by the `bi < 0` branch, and the capture is reported as a
-  // clean rc-0 success with empty output -- indistinguishable from a
-  // target that's genuinely empty (see renderListing). The same fusion
-  // can happen at the tail end too, if the command's last real output
-  // line doesn't itself end in a newline before our end-marker printf
-  // runs. Anchoring each marker to the END of its line instead (they're
-  // random 12-char IDs, so a false suffix match is not a real risk)
-  // means any such glued prefix is simply harmless leading garbage on
-  // that one line, correctly excluded from / folded into the output.
-  function parseCapture(raw, B, E) {
-    var clean = stripAnsi(raw).replace(/\r/g, "");
-    var lines = clean.split("\n");
-    var bi = -1;
-    var endRe = new RegExp(E + ":(-?\\d+)$");
-    for (var i = 0; i < lines.length; i++) {
-      var t = lines[i].trim();
-      if (bi < 0) {
-        if (t.length >= B.length && t.slice(t.length - B.length) === B) bi = i;
-        continue;
-      }
-      var m = t.match(endRe);
-      if (m) {
-        var outLines = lines.slice(bi + 1, i);
-        var prefix = t.slice(0, t.length - m[0].length);
-        if (prefix) outLines.push(prefix);
-        return {
-          complete: true,
-          rc: parseInt(m[1], 10),
-          output: outLines.join("\n"),
-        };
-      }
-    }
-    return { complete: false, rc: null, output: bi >= 0 ? lines.slice(bi + 1).join("\n") : "" };
-  }
-
-  /* One command, one short-lived WebSocket to the pane's ttyd.
-     Sequence: wait for the prompt to go quiet -> (optionally) send
-     `clear` and wait -> send `\x15` + `printf MARKER; { cmd; } 2>&1;
-     printf MARKER:rc` + `\r` -> accumulate PTY output until the end
-     marker (or timeout) -> hand the block between markers to the
-     caller. See CAP_COLS / CAP_ROWS for why the terminal is sized the
-     way it is. Returns { promise, cancel }. */
-  function runCapture(port, command, opts) {
-    opts = opts || {};
-    var timeoutMs = opts.timeoutMs || 15000;
-    var clearFirst = !!opts.clearFirst;
-    // Every green (automatic) command is typed into the SAME tmux
-    // session as the visible pane -- see the file header -- so its
-    // marker-wrapped `printf`/echo and raw output linger there once
-    // we're done with it, cluttering a terminal the user (or whoever
-    // is watching a reverse shell) may also be reading. We've already
-    // buffered everything we need into `raw` by the time a capture
-    // finishes, so a `clear` sent right after can't lose data -- it
-    // only tidies the shared screen. Opt out with noTidy for a tight
-    // polling loop (pollPreset) where clearing every ~1.5s would just
-    // make the pane flicker.
-    var tidyAfter = !opts.noTidy;
-    var shell = opts.shell === "powershell" ? "powershell" : "posix";
-    var T = SHELL_TIMING[shell];
-    var ID = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))
-      .slice(0, 12)
-      .toUpperCase();
-    var B = "FSXB" + ID;
-    var E = "FSXE" + ID;
-    var clearCmd = shell === "powershell" ? "Clear-Host" : "clear";
-    var wrapped =
-      shell === "powershell"
-        ? "Write-Output '" + B + "'; try { " + command + " } catch { Write-Output $_.Exception.Message }; " +
-          "Write-Output ('" + E + ":' + $(if($?){'0'}else{'1'}))"
-        : "printf '" + B + "\\n'; { " + command + " ; } 2>&1; printf '" + E + ":%d\\n' \"$?\"";
-
-    var ws = null;
-    var raw = "";
-    var dec = new TextDecoder();
-    var finished = false;
-    var phase = "settling"; // settling -> cleared -> sent
-    var hardTimer = null;
-    var settleTimer = null;
-    var quietTimer = null;
-    var cancelFn = function () {};
-
-    var promise = new Promise(function (resolve, reject) {
-      function finish(result, err) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(hardTimer);
-        clearTimeout(settleTimer);
-        clearTimeout(quietTimer);
-        function closeAndSettle() {
-          try {
-            if (ws) ws.close();
-          } catch (e) {}
-          if (err) reject(err);
-          else resolve(result);
-        }
-        // Only worth tidying up a pane we actually typed into and got a
-        // real response from -- not one that errored out or never made
-        // it past settling (nothing of ours is on screen there anyway).
-        if (!err && tidyAfter && phase === "sent" && ws && ws.readyState === 1 /* OPEN */) {
-          try {
-            ws.send(encodeInput("\x15" + clearCmd + "\r"));
-            setTimeout(closeAndSettle, 150);
-            return;
-          } catch (e) {}
-        }
-        closeAndSettle();
-      }
-      cancelFn = function () {
-        finish(null, new Error("annulé"));
-      };
-
-      hardTimer = setTimeout(function () {
-        var p = parseCapture(raw, B, E);
-        p.timedOut = true;
-        finish(p);
-      }, timeoutMs);
-
-      try {
-        ws = new WebSocket(
-          (window.shellSession && window.shellSession.wsUrl(port)) ||
-          ("ws://127.0.0.1:" + port + "/ws"), ["tty"]);
-      } catch (e) {
-        finish(null, e);
-        return;
-      }
-      ws.binaryType = "arraybuffer";
-
-      function sendReal() {
-        phase = "sent";
-        raw = ""; // drop the pre-command screen (prompt, stale output)
-        try {
-          ws.send(encodeInput("\x15" + wrapped + "\r"));
-        } catch (e) {
-          finish(null, e);
-        }
-      }
-
-      // Called once output has been quiet for a beat (or, via the open
-      // handler's fallback, if nothing was ever sent to us): clear first
-      // if asked, otherwise fire the real command.
-      function onSettle() {
-        if (finished) return;
-        if (phase === "settling" && clearFirst) {
-          phase = "cleared";
-          try {
-            ws.send(encodeInput("\x15" + clearCmd + "\r"));
-          } catch (e) {
-            finish(null, e);
-            return;
-          }
-          settleTimer = setTimeout(onSettle, T.clearWaitMs);
-        } else if (phase !== "sent") {
-          sendReal();
-        }
-      }
-
-      ws.addEventListener("open", function () {
-        ws.send(JSON.stringify({
-          AuthToken: (window.shellSession && window.shellSession.wsAuthToken()) || "",
-          columns: CAP_COLS, rows: CAP_ROWS
-        }));
-        // Fallback: tmux normally paints the screen on attach, but if it
-        // doesn't we'd never arm the settle timer from a message.
-        settleTimer = setTimeout(onSettle, T.openFallbackMs);
-      });
-
-      ws.addEventListener("message", function (ev) {
-        var d = new Uint8Array(ev.data);
-        if (d.length === 0 || d[0] !== 48) return; // only '0' = PTY output
-        var chunk = dec.decode(d.subarray(1), { stream: true });
-
-        if (phase !== "sent") {
-          clearTimeout(settleTimer);
-          settleTimer = setTimeout(onSettle, T.settleMs);
-          return;
-        }
-
-        raw += chunk;
-        var p = parseCapture(raw, B, E);
-        if (p.complete) {
-          finish(p);
-          return;
-        }
-        clearTimeout(quietTimer);
-        quietTimer = setTimeout(function () {
-          finish(parseCapture(raw, B, E));
-        }, T.stallMs);
-      });
-
-      ws.addEventListener("error", function () {
-        finish(null, new Error("WebSocket indisponible sur :" + port));
-      });
-      ws.addEventListener("close", function () {
-        if (!finished) finish(parseCapture(raw, B, E));
-      });
-    });
-
-    return {
-      promise: promise,
-      cancel: function () {
-        cancelFn();
-      },
-    };
-  }
-
+  var encodeInput = TtydCapture.encodeInput;
+  var parseCapture = TtydCapture.parseCapture;
+  var runCapture = TtydCapture.runCapture;
   // ------------------------------------------------------------------
   // Command queue (serialised) + journal
   // ------------------------------------------------------------------

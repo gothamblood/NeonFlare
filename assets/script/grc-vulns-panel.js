@@ -292,6 +292,18 @@ function _vulnRenderLiens(root, v) {
 
   root.appendChild(grid);
 
+  // Finding pentest d'origine (pentestSendFindingToVulns, grc-pentest.js).
+  if (v.sourceRef && typeof grcLinksLabel === "function") {
+    const p = document.createElement("p");
+    p.className = "grk-hint";
+    p.append(grcT("grc.vulnerabilites.links.sourceFinding") + " ");
+    const a = document.createElement("a");
+    a.href = grcLinksHref("pentestFinding", v.sourceRef);
+    a.textContent = grcLinksLabel("pentestFinding", v.sourceRef);
+    p.appendChild(a);
+    root.appendChild(p);
+  }
+
   const acc = document.createElement("section");
   acc.className = "grk-sec";
   const h4 = document.createElement("h4");

@@ -302,6 +302,13 @@
       </label>
     </div>
     <div class="toggle-row">
+      <span class="toggle-row-label" data-i18n="nav.market">Marketplace</span>
+      <label class="toggle-switch">
+        <input type="checkbox" data-page="market">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
       <span class="toggle-row-label" data-i18n="nav.topology">Topology</span>
       <label class="toggle-switch">
         <input type="checkbox" data-page="topology">
@@ -326,6 +333,22 @@
       <span class="toggle-row-label" data-i18n="nav.about">About</span>
       <label class="toggle-switch">
         <input type="checkbox" data-page="about">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <hr>
+
+    <h2 style="margin-top:0.4rem;" data-i18n="settings.dashHelpTitle">Aide des panneaux</h2>
+
+    <p style="font-size: 0.8rem; color: #a7b0c7; margin-bottom: 1rem; line-height: 1.5;" data-i18n="settings.dashHelpDesc">
+      Bouton « ? » dans l'en-tête de chaque panneau du Dashboard : il ouvre une aide (à quoi sert le panneau, comment l'utiliser).
+    </p>
+
+    <div class="toggle-row">
+      <span class="toggle-row-label" data-i18n="settings.dashHelpToggle">Afficher le bouton « ? »</span>
+      <label class="toggle-switch">
+        <input type="checkbox" id="dashHelpToggle">
         <span class="slider"></span>
       </label>
     </div>
@@ -558,6 +581,9 @@
 <script src="../assets/script/vault-ui.js"></script>
 <script src="../config/reseau.js"></script>
 <script src="../config/topology.js"></script>
+<!-- Plugins : métadonnées seulement (sections, clés du coffre), aucun fichier de plugin chargé ici -->
+<script src="../config/plugins.js"></script>
+<script src="../plugins/loader.js"></script>
 <script src="../assets/script/dashboards.js"></script>
 <script src="../assets/script/config-io.js"></script>
 <script src="../assets/script/grc-checklist-migrate.js"></script>

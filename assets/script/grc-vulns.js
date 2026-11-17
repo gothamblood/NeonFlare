@@ -80,6 +80,9 @@ const GRC_VULN_SCHEMA = {
   affectedAssets: { type: "array", of: GRC_VULN_ASSET_SCHEMA },
   linkedIncident: { type: "string" },
   linkedRisk: { type: "string" },
+  // "engagementId:findingId" quand la vulnérabilité vient d'un finding
+  // pentest (pentestSendFindingToVulns, grc-pentest.js), "" sinon.
+  sourceRef: { type: "string" },
   timeline: { type: "array", of: GRC_VULN_EVENT_SCHEMA },
   acceptance: {
     type: "object", of: {

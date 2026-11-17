@@ -89,6 +89,10 @@
     </div>
   </div>
 
+  <!-- Tableau sans aucun panneau (cas d'un tableau neuf, vide par défaut
+       depuis 2026-11-10) : dashboard-hidden-sections.js l'affiche. -->
+  <p class="dash-empty-hint" id="dashEmptyHint" hidden data-i18n="dash.emptyHint">Ce tableau est vide : choisis ses panneaux avec « ☰ Panneaux » en haut.</p>
+
   <!-- Freeform layout (assets/script/dashboard-layout.js): every panel
        below stays in this exact original row/column flex layout -- and
        keeps every dynamic behavior tied to it (Shells/Network sizing
@@ -207,6 +211,10 @@
     <div class="dash-resize-handle" data-target="panelUpcomingReviews"></div>
   </div>
 
+  <!-- Les panneaux OSINT (Google Dorks, Shodan, crt.sh, Wayback, Actifs
+       découverts) sont devenus un plugin le 2026-11-13 : Plus › Marketplace.
+       Les panneaux des plugins activés sont insérés ici, avant le System log
+       (plugins/loader.js, inline/dashboard-plugins.js). -->
   <div class="dash-panel dash-panel-log" id="panelLog">
     <div class="dash-panel-header">
       <span class="dash-panel-title" data-i18n="dash.panel.systemLog">System log</span>
@@ -254,6 +262,13 @@
 
 <!-- CONFIG-DRIVEN DASHBOARD -->
 <script src="../assets/script/i18n.js"></script>
+<!-- PLUGINS (spec/plugins/PLAN.md) : juste après i18n.js (un plugin y
+     ajoute ses traductions) et avant dashboards.js (ses panneaux entrent
+     dans DASHBOARD_SECTIONS). data-plugins="load" : les fichiers des
+     plugins ACTIVÉS sont chargés ici, de façon synchrone. Aucun activé =
+     aucun fichier demandé. -->
+<script src="../config/plugins.js"></script>
+<script src="../plugins/loader.js" data-plugins="load"></script>
 <script src="../config/encryption.js"></script>
 <script src="../assets/script/vault-crypto.js"></script>
 <script src="../assets/script/theme-accent.js"></script>
@@ -274,6 +289,7 @@
 <script src="../config/shell-session.js"></script>
 <script src="../config/branding.js"></script>
 <script src="../assets/script/branding.js"></script>
+<script src="../assets/script/ttyd-capture.js"></script>
 <script src="../assets/script/fs-explorer.js"></script>
 <script src="../assets/script/onboarding-target.js"></script>
 <script src="../assets/script/inline/dashboard-network.js"></script>
@@ -335,6 +351,12 @@
 <script src="../assets/script/inline/dashboard-devsecops-tiles.js"></script>
 
 
+<!-- PANNEAUX DES PLUGINS ACTIVÉS (plugins/loader.js) -- construits et
+     montés ici, avant le masquage des sections, l'aide « ? » et la
+     disposition libre plus bas. -->
+<script src="../assets/script/inline/dashboard-plugins.js"></script>
+
+
 <!-- WEBSITE MODAL (same pattern as website.html's openOsintModal) -->
 <script src="../assets/script/website-config.js"></script>
 <script src="../assets/script/inline/dashboard-website-tiles.js"></script>
@@ -384,6 +406,7 @@
      sections-visibility pass above has finished hiding whatever's off
      for this dashboard. -->
 <script src="../assets/script/inline/dashboard-layout-init.js"></script>
+<script src="../assets/script/dashboard-help.js"></script>
 <script src="../assets/script/inline/apply-i18n.js"></script>
 
 

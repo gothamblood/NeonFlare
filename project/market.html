@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'">
+<link rel="icon" type="image/svg+xml" href="../assets/images/dragon-logo.svg">
+<link rel="icon" type="image/png" href="../assets/images/dragon-favicon.png">
+<title>Marketplace</title>
+<link rel="stylesheet" type="text/css" href="../assets/css/style.css">
+<link rel="stylesheet" type="text/css" href="../assets/css/dashboard-panels.css">
+<link rel="stylesheet" type="text/css" href="../assets/css/market.css">
+</head>
+
+<!-- Marketplace des plugins (assets/script/market.js, spec/plugins/PLAN.md).
+     Aucun appel réseau tant que config/market.js n'a pas de clé publique ;
+     ensuite, GitHub n'est contacté qu'à l'ouverture de cette page. -->
+<body class="theme-standard settings-page" data-page-key="market">
+<div class="wallpaper"></div>
+
+<main class="market-shell">
+  <div class="mat-card settings-card market-root" id="marketRoot"></div>
+</main>
+
+<script src="../assets/script/i18n.js"></script>
+<script src="../config/version.js"></script>
+<script src="../config/branding.js"></script>
+<script src="../assets/script/branding.js"></script>
+<script src="../assets/script/theme-accent.js"></script>
+<script src="../assets/script/wallpaper-loader.js"></script>
+<script src="../assets/script/page-effects.js"></script>
+<script src="../assets/script/page-effects-loader.js"></script>
+<!-- Métadonnées des plugins installés seulement : aucun fichier de plugin chargé ici. -->
+<script src="../config/plugins.js"></script>
+<script src="../plugins/loader.js"></script>
+<!-- createPluginDashboard() (V4) + getDashboards() -->
+<script src="../assets/script/dashboards.js"></script>
+<script src="../config/market.js"></script>
+<script src="../assets/script/market.js"></script>
+<script src="../assets/script/inline/apply-i18n.js"></script>
+<script src="../assets/script/inline/theme-change-notify.js"></script>
+</body>
+</html>

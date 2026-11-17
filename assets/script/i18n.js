@@ -15,6 +15,7 @@ const I18N_DICT = {
   "nav.operationalSecurity": { fr: "Sécurité opérationnelle", en: "Operational Security" },
   "nav.grcResources": { fr: "Ressources externes", en: "External resources" },
   "nav.more": { fr: "Plus", en: "More" },
+  "nav.market": { fr: "Marketplace", en: "Marketplace" },
   "nav.topology": { fr: "Topologie", en: "Topology" },
   "nav.settings": { fr: "Paramètres", en: "Settings" },
   "nav.about": { fr: "À propos", en: "About" },
@@ -138,6 +139,12 @@ const I18N_DICT = {
     en: "Pick your own accent colour (buttons, borders, active links).",
   },
   "settings.visibilityTitle": { fr: "Pages visibles", en: "Visible Pages" },
+  "settings.dashHelpTitle": { fr: "Aide des panneaux", en: "Panel help" },
+  "settings.dashHelpDesc": {
+    fr: "Bouton « ? » dans l'en-tête de chaque panneau du Dashboard : il ouvre une aide (à quoi sert le panneau, comment l'utiliser).",
+    en: "\"?\" button in the header of every Dashboard panel: it opens help (what the panel does, how to use it).",
+  },
+  "settings.dashHelpToggle": { fr: "Afficher le bouton « ? »", en: "Show the \"?\" button" },
   "settings.visibilityDesc": {
     fr: "Contrôle l'affichage des liens dans le menu latéral. Attention : ceci cache seulement le lien dans l'interface — ça ne bloque pas l'accès direct à la page.",
     en: "Controls which links show up in the sidebar menu. Note: this only hides the link in the UI — it doesn't block direct access to the page."
@@ -457,6 +464,7 @@ const I18N_DICT = {
   },
   "shells.toastClose": { fr: "Fermer", en: "Close" },
   "dash.btn.panels": { fr: "☰ Panneaux", en: "☰ Panels" },
+  "dash.emptyHint": { fr: "Ce tableau est vide : choisis ses panneaux avec « ☰ Panneaux » en haut.", en: "This dashboard is empty: pick its panels with \"☰ Panels\" at the top." },
   "dash.btn.resetLayout": { fr: "⟲ Disposition", en: "⟲ Layout" },
   "dash.btn.resetLayoutTitle": {
     fr: "Remet chaque panneau à sa position et taille d'origine",
