@@ -135,17 +135,25 @@ started by a helper script. Each `ttyd` runs on a **private UNIX socket**;
 `127.0.0.1:768x` and only forwards requests carrying the session token minted
 at `start` — see the Architecture section above.
 
+One command installs everything and starts the shells:
+
 ```bash
-# needs: ttyd, tmux, python3  (and zsh / pwsh if you want those shell types)
+git clone https://github.com/gothamblood/NeonFlare neonflare && cd neonflare && scripts/install.sh
+```
 
-# Debian / Ubuntu / Kali
-sudo apt install tmux
+`scripts/install.sh` installs whatever is missing among `tmux` and `python3`
+(apt, dnf, pacman or zypper), installs ttyd 1.7.7 in `/usr/local/bin` when
+ttyd is absent or older than 1.7 — the official binary for the machine's
+architecture, **SHA-256 checked** against sums pinned in the script (a modified
+binary is refused, nothing is installed) — then runs `scripts/ttyd-shells.sh
+start` and opens `index.html`. Under WSL it runs `scripts/wsl/ttyd-shells.sh
+run` instead and opens the Windows browser. Nothing already present is
+reinstalled, so re-running it is safe. Options: `--no-shells`, `--no-open`,
+`--help`.
 
-# ttyd: package name varies by distro, or grab a binary from
-# https://github.com/tsl0922/ttyd/releases
-sudo wget -O /usr/local/bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
-sudo chmod +x /usr/local/bin/ttyd
+Day to day (zsh / pwsh shell types are started too when installed):
 
+```bash
 scripts/ttyd-shells.sh start [count]   # default 6 per type
 scripts/ttyd-shells.sh status
 scripts/ttyd-shells.sh stop
@@ -166,6 +174,25 @@ thin front-end: it checks the WSL environment (ttyd ≥ 1.7 / tmux / python3,
 CRLF line endings, a private 0700 socket folder when `XDG_RUNTIME_DIR` is
 missing) and then runs the very same `scripts/ttyd-shells.sh` — no second
 copy of the token logic.
+
+One command in PowerShell (no admin needed — an elevated window only opens
+if WSL itself has to be installed):
+
+```powershell
+irm https://raw.githubusercontent.com/gothamblood/NeonFlare/master/scripts/install.ps1 | iex
+```
+
+`scripts/install.ps1` installs WSL2 + Kali when missing (if Windows asks for a
+reboot, run the same command again afterwards), clones NeonFlare into
+`.\neonflare` with WSL's git (nothing to install on the Windows side, scripts
+keep LF endings), runs `scripts/install.sh` inside WSL as root (tmux, python3,
+SHA-256-checked ttyd), opens `index.html` and starts the shells through
+`scripts\wsl\start-shells.cmd`. Safe to re-run. From an existing clone:
+`powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-NoShells] [-NoOpen]`;
+with `irm | iex`, use `NEONFLARE_DISTRO`, `NEONFLARE_DIR`,
+`NEONFLARE_NO_SHELLS=1`, `NEONFLARE_NO_OPEN=1`.
+
+By hand:
 
 ```powershell
 wsl --install -d kali-linux                 # PowerShell (admin), once
