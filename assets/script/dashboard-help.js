@@ -24,9 +24,9 @@
 
   const UI = {
     fr: { what: "À quoi ça sert", how: "Comment l'utiliser", notes: "À savoir", close: "Fermer", btn: "Aide : ",
-      common: "Panneau : glisser l'en-tête pour le déplacer, coin bas-droit pour le redimensionner, « – » pour le replier, « ☰ Panneaux » pour l'afficher ou le masquer sur ce tableau." },
+      common: "Panneau : glisser l'en-tête pour le déplacer, coin bas-droit pour le redimensionner, « – » pour le replier, « 📌 » pour l'épingler (verrouillé : ni déplacement ni redimensionnement, et « ⟲ Disposition » ne le remet pas à zéro), « ☰ Panneaux » pour l'afficher ou le masquer sur ce tableau." },
     en: { what: "What it does", how: "How to use it", notes: "Good to know", close: "Close", btn: "Help: ",
-      common: "Panel: drag the header to move it, bottom-right corner to resize, \"–\" to collapse, \"☰ Panels\" to show or hide it on this dashboard." },
+      common: "Panel: drag the header to move it, bottom-right corner to resize, \"–\" to collapse, \"📌\" to pin it (locked: no move, no resize, and \"⟲ Layout\" won't reset it), \"☰ Panels\" to show or hide it on this dashboard." },
   }[L];
 
   // { id: { fr: {title, what, how[], notes[]}, en: {...} } }

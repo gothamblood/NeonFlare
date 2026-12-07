@@ -34,11 +34,57 @@ function saveDashLayout(dashboardId, layout) {
   localStorage.setItem(dashLayoutKey(dashboardId), JSON.stringify(layout));
 }
 
+// Pinned panels are stored per dashboard, separately from the layout:
+// a pinned panel can't be dragged or resized, and "⟲ Disposition"
+// (dashLayoutReset) leaves its saved rect in place instead of wiping it.
+function dashPinKey(dashboardId) {
+  return "/settings.html/dashboardPinned/" + dashboardId;
+}
+
+function loadDashPinned(dashboardId) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(dashPinKey(dashboardId)) || "[]"));
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveDashPinned(dashboardId, pinned) {
+  localStorage.setItem(dashPinKey(dashboardId), JSON.stringify(Array.from(pinned)));
+}
+
+// A pinned panel's frozen box, in PIXELS relative to .network-shell,
+// captured once when the user pins it (measurements are stable then) and
+// re-applied verbatim on every reload. Pixels (not %-of-root) are immune
+// to the container height still settling during init -- re-measuring then
+// gave a too-short box, hence a stray scrollbar / small jump.
+function dashPinRectKey(dashboardId) {
+  return "/settings.html/dashboardPinRect/" + dashboardId;
+}
+
+function loadDashPinRects(dashboardId) {
+  try {
+    return JSON.parse(localStorage.getItem(dashPinRectKey(dashboardId)) || "{}");
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveDashPinRects(dashboardId, rects) {
+  localStorage.setItem(dashPinRectKey(dashboardId), JSON.stringify(rects));
+}
+
 function initDashboardLayout(dashboardId) {
   const root = document.querySelector(".network-shell");
   if (!root) return;
 
   const layout = loadDashLayout(dashboardId);
+  const pinned = loadDashPinned(dashboardId);
+  const pinRects = loadDashPinRects(dashboardId);
+
+  function isPinned(panel) {
+    return !!panel && pinned.has(panel.id);
+  }
 
   function applyRect(panel, rect) {
     panel.style.left = rect.left + "%";
@@ -74,6 +120,10 @@ function initDashboardLayout(dashboardId) {
       Array.from(parent.children).forEach((sib) => {
         if (sib === panel || !sib.classList || !sib.classList.contains("dash-panel")) return;
         if (sib.classList.contains("dash-positioned")) return;
+        // A pinned panel is inert: never pulled into a sibling's detach,
+        // so dragging/resizing another panel can't move, resize or freeze
+        // it. It simply stays in the normal flow where it already was.
+        if (isPinned(sib)) return;
         if (sib.getBoundingClientRect().width === 0) return;
         group.push(sib);
       });
@@ -109,8 +159,23 @@ function initDashboardLayout(dashboardId) {
   // detachment's reflow happen in between the two steps, so the
   // "current rect" captured for the sibling is already the wrong,
   // post-reflow one.
+  // .network-shell is a content-height flex column: the moment a panel
+  // switches to position:absolute it leaves the flow and the container
+  // shrinks, which (a) makes every %-based top/height resolve against a
+  // now-shorter height -- so a just-frozen panel visibly jumps/resizes --
+  // and (b) lets still-in-flow panels below reflow upward. Freezing the
+  // container's height at the first detach (while everything is still in
+  // flow, at full height) keeps the reference stable, so frozen panels
+  // stay exactly put. Cleared by dashLayoutReset.
+  function lockRootHeight() {
+    if (!root.style.minHeight) {
+      root.style.minHeight = root.getBoundingClientRect().height + "px";
+    }
+  }
+
   function detachGroup(panel, ownPct) {
     if (panel.classList.contains("dash-positioned")) return;
+    lockRootHeight();
     const rootRect = root.getBoundingClientRect();
     const group = withInFlowSiblings(panel);
     const toApply = group.map((p) => {
@@ -135,8 +200,73 @@ function initDashboardLayout(dashboardId) {
   // Already customized in an earlier visit: detach immediately, at the
   // saved rect, before any layout happens.
   document.querySelectorAll(".dash-panel").forEach((panel) => {
-    if (layout[panel.id]) detachGroup(panel, layout[panel.id]);
+    // Pinned panels are frozen from their saved pixel rect (applyPinned
+    // below), never from the %-layout, so skip them here.
+    if (layout[panel.id] && !isPinned(panel)) detachGroup(panel, layout[panel.id]);
   });
+
+  // Freeze a pinned panel at its stored pixel box. Pixels are immune to
+  // the container height still settling during init, so the box is the
+  // exact one captured when the user pinned it -- no overflow scrollbar,
+  // no stretch, identical on every reload.
+  function applyPinned(panel, rect) {
+    // border-box so the pixel width/height (captured from getBoundingClient
+    // Rect, i.e. border-box) map 1:1 and the panel keeps its exact size.
+    panel.style.boxSizing = "border-box";
+    panel.style.left = rect.left + "px";
+    panel.style.top = rect.top + "px";
+    panel.style.width = rect.width + "px";
+    if (!panel.classList.contains("collapsed")) panel.style.height = rect.height + "px";
+    panel.classList.add("dash-positioned");
+  }
+
+  // Capture a panel's current box in pixels relative to .network-shell.
+  function capturePinnedRect(panel) {
+    const rootRect = root.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
+    return {
+      left: r.left - rootRect.left,
+      top: r.top - rootRect.top,
+      width: r.width,
+      height: r.height,
+    };
+  }
+
+  // Pin the panel where it is now (measurements are stable on a user
+  // click), persist the pixel rect, and lock it. A panel hidden now
+  // (0-wide) is frozen when it reappears (pin click / reconcile).
+  function freezePinnedIfNeeded(panel) {
+    if (!isPinned(panel)) return;
+    if (pinRects[panel.id]) {
+      // Restore from the stored rect (reload path) if not already placed.
+      if (!panel.classList.contains("dash-positioned")) {
+        lockRootHeight();
+        applyPinned(panel, pinRects[panel.id]);
+      }
+      return;
+    }
+    if (panel.classList.contains("dash-positioned") || panel.getBoundingClientRect().width === 0) return;
+    lockRootHeight();
+    const rect = capturePinnedRect(panel);
+    pinRects[panel.id] = rect;
+    saveDashPinRects(dashboardId, pinRects);
+    applyPinned(panel, rect);
+  }
+
+  // A pinned panel is position:absolute, so it doesn't add to the flow
+  // height; the locked min-height must still reach its bottom or it spills
+  // out and the page scrolls a few px. (On reload the lock is sometimes
+  // measured a hair short while content settles -- this makes it exact.)
+  function ensureRootContainsPinned() {
+    let need = parseFloat(root.style.minHeight) || root.getBoundingClientRect().height;
+    Object.keys(pinRects).forEach((id) => {
+      if (pinned.has(id)) need = Math.max(need, pinRects[id].top + pinRects[id].height);
+    });
+    root.style.minHeight = need + "px";
+  }
+
+  document.querySelectorAll(".dash-panel").forEach(freezePinnedIfNeeded);
+  ensureRootContainsPinned();
 
   // Covers the one case withInFlowSiblings() above deliberately leaves
   // out: Shells resized/dragged while it was HIDDEN (no shell open --
@@ -208,8 +338,9 @@ function initDashboardLayout(dashboardId) {
 
   document.querySelectorAll(".dash-panel-header").forEach((header) => {
     header.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".dash-collapse-btn, .dash-help-btn")) return;
+      if (e.target.closest(".dash-collapse-btn, .dash-help-btn, .dash-pin-btn")) return;
       const panel = header.closest(".dash-panel");
+      if (isPinned(panel)) return; // pinned: ignore drag
       detach(panel);
       const rootRect = root.getBoundingClientRect();
       const panelRect = panel.getBoundingClientRect();
@@ -228,6 +359,7 @@ function initDashboardLayout(dashboardId) {
   document.querySelectorAll(".dash-resize-handle").forEach((handle) => {
     handle.addEventListener("mousedown", (e) => {
       const panel = document.getElementById(handle.dataset.target);
+      if (isPinned(panel)) return; // pinned: ignore resize
       detach(panel);
       const panelRect = panel.getBoundingClientRect();
       resizing = {
@@ -335,8 +467,60 @@ function initDashboardLayout(dashboardId) {
     if (e.data.type === "top-mouseup") handleMouseUp();
   });
 
+  // A pin toggle in every panel header. Pinned = locked: no drag, no
+  // resize, and "⟲ Disposition" keeps its rect. Inserted at the start of
+  // the header's right-hand button group (margin-left:auto packs it and
+  // whatever follows -- help, collapse -- against the right edge, so the
+  // layout holds whether or not the help button is shown).
+  const PIN_LABEL = (typeof getSavedLang === "function" && getSavedLang() === "en")
+    ? { pin: "Pin panel (Layout won't move it)", unpin: "Unpin panel" }
+    : { pin: "Épingler le panneau (Disposition ne le déplacera plus)", unpin: "Détacher le panneau" };
+
+  function reflectPinned(panel, btn) {
+    const on = isPinned(panel);
+    panel.classList.toggle("dash-pinned", on);
+    btn.classList.toggle("pinned", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.title = on ? PIN_LABEL.unpin : PIN_LABEL.pin;
+    btn.setAttribute("aria-label", btn.title);
+  }
+
+  document.querySelectorAll(".dash-panel").forEach((panel) => {
+    const header = panel.querySelector(".dash-panel-header");
+    if (!header || header.querySelector(".dash-pin-btn")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dash-pin-btn";
+    btn.textContent = "📌";
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (isPinned(panel)) {
+        pinned.delete(panel.id);
+        // Release it back into the normal flow (drop the frozen pixel box).
+        delete pinRects[panel.id];
+        saveDashPinRects(dashboardId, pinRects);
+        panel.style.left = panel.style.top = panel.style.width = panel.style.height = "";
+        panel.style.boxSizing = "";
+        panel.classList.remove("dash-positioned");
+      } else {
+        pinned.add(panel.id);
+        freezePinnedIfNeeded(panel); // lock it exactly where it is now
+        ensureRootContainsPinned();
+      }
+      saveDashPinned(dashboardId, pinned);
+      reflectPinned(panel, btn);
+    });
+    const ref = header.querySelector(".dash-help-btn") || header.querySelector(".dash-collapse-btn");
+    header.insertBefore(btn, ref || null);
+    reflectPinned(panel, btn);
+  });
+
   window.dashLayoutReset = function () {
+    // Wipe the freeform (%) layout entirely. Pinned panels keep their
+    // frozen pixel rects (stored separately, see dashPinRectKey), so
+    // "⟲ Disposition" resets every other panel but leaves pinned ones put.
     localStorage.removeItem(dashLayoutKey(dashboardId));
+    root.style.minHeight = ""; // released; re-locked on reload if a panel is pinned
     window.location.reload();
   };
 }

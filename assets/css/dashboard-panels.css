@@ -538,6 +538,11 @@ body:has(#panelNetwork.dash-section-off) #dragonSlot > .hud-status {
 .dash-panel-log .hud-log-body {
   height: 100%;
   padding: 0.3rem 0.8rem;
+  /* border-box so height:100% includes the padding. Without it, a panel
+     with a *definite* height (frozen: dragged or pinned) makes this box
+     100% + padding tall -- it overflows the body by the padding and adds
+     a spurious scrollbar on top of the log's own. */
+  box-sizing: border-box;
 }
 
 /* GRC coverage panel (renderGrcDashboardCoverage() in grc-checklist.js).
@@ -788,6 +793,45 @@ body:has(#panelNetwork.dash-section-off) #dragonSlot > .hud-status {
   opacity: 0.7;
 }
 body.dash-help-off .dash-help-btn { display: none; }
+
+/* Pin toggle: leftmost of the header's right-hand button group, so its
+   margin-left:auto packs the whole group (pin + help + collapse) to the
+   right edge even when the help button is hidden. */
+.dash-pin-btn {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  line-height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: transparent;
+  font-size: 0.7rem;
+  cursor: pointer;
+  opacity: 0.5;
+  filter: grayscale(1);
+  transition: background 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+.dash-pin-btn:hover,
+.dash-pin-btn:focus-visible {
+  background: var(--accent-glow);
+  opacity: 1;
+}
+/* The help button also carries margin-left:auto; with two auto margins in
+   the row flexbox splits the free space between them and the pin ends up
+   stranded in the middle. The pin is first in the right-hand group, so it
+   keeps the auto margin and the help button right after it drops its own,
+   packing pin + help + collapse together against the right edge. */
+.dash-pin-btn + .dash-help-btn { margin-left: 0; }
+/* Pinned: solid, full-colour pin. */
+.dash-pin-btn.pinned {
+  opacity: 1;
+  filter: none;
+  background: var(--accent-glow);
+}
+/* A pinned panel can't be resized, and its header isn't a drag handle. */
+.dash-panel.dash-pinned > .dash-resize-handle { display: none; }
+.dash-panel.dash-pinned > .dash-panel-header { cursor: default; }
 
 /* Tableau sans panneau (tableau neuf, vide par défaut depuis 2026-11-10) */
 .dash-empty-hint {
