@@ -1,0 +1,203 @@
+/* Gothamblood Crawler command builder (see assets/script/gbc-builder.js).
+   Reuses .modal / .modal-overlay from style.css; this file styles the launcher
+   button and the step wizard inside the modal. */
+
+.gbcb-launchbar {
+  margin: 0 0 0.6rem;
+}
+
+.gbcb-launch {
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent-glow, rgba(72, 219, 251, 0.12));
+  color: var(--accent);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.gbcb-launch:hover { background: var(--accent); color: #0b0d12; }
+.gbcb-launch:active { transform: translateY(1px); }
+
+/* Self-contained overlay + box: NOT reusing .modal/.modal-overlay, because
+   body.embedded (the tools page inside the hub iframe) forces .modal to a
+   transparent background -- which made the page show through the wizard. */
+.gbcb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  /* "safe center" vertically centers the box when it fits, but falls back to
+     top-aligned when the box is taller than the overlay -- so a big box is
+     never clipped, yet the box itself never needs an inner scrollbar. */
+  align-items: safe center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.78);
+}
+
+.gbcb-box {
+  position: relative;
+  max-width: 560px;
+  width: 92%;
+  margin: 0 auto;            /* horizontal centering; vertical handled by overlay */
+  box-sizing: border-box;
+  padding: 1.5rem;
+  color: #ddd;
+  font-family: system-ui, sans-serif;
+  background: #1e1e1e;
+  border-radius: 12px;
+  border-top: 6px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  animation: gbcb-pop 0.2s ease;
+}
+
+@keyframes gbcb-pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+/* Local copy of the title chip so it never depends on .modal-title (which
+   global/embedded rules could restyle). */
+.gbcb-box .modal-title {
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  background: #2a2a2a;
+  color: #fff;
+}
+
+.gbcb-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.7rem;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gbcb-steplabel {
+  font-family: monospace;
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 0.8;
+  margin-bottom: 0.3rem;
+}
+
+.gbcb-body { margin: 0.4rem 0 1rem; min-height: 120px; }
+
+.gbcb-field { margin-bottom: 0.9rem; }
+.gbcb-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  color: #fff;
+}
+.gbcb-hint {
+  font-size: 0.74rem;
+  color: #9aa;
+  margin-top: 0.3rem;
+  line-height: 1.35;
+}
+
+.gbcb-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: #eee;
+  background: #141414;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+}
+.gbcb-input:focus { outline: none; border-color: var(--accent); }
+.gbcb-num { width: 6rem; }
+.gbcb-input-disabled { opacity: 0.45; cursor: not-allowed; }
+.gbcb-pwlist-toggle { margin-top: 0.5rem; }
+
+.gbcb-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+.gbcb-radios { display: flex; flex-direction: column; gap: 0.45rem; }
+.gbcb-radio,
+.gbcb-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.gbcb-radio input,
+.gbcb-check input { accent-color: var(--accent); }
+
+.gbcb-checkgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 0.4rem 0.8rem;
+}
+.gbcb-check-wide { margin-bottom: 0.5rem; }
+
+.gbcb-command {
+  background: #0d0d0d;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.7rem 0.8rem;
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: #cfe;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0 0 1rem;
+}
+
+.gbcb-actions { display: flex; gap: 0.6rem; }
+
+.gbcb-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  padding-top: 0.9rem;
+}
+
+.gbcb-btn {
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background: transparent;
+  color: #ddd;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.gbcb-btn:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+.gbcb-btn:disabled { opacity: 0.4; cursor: default; }
+.gbcb-btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #0b0d12;
+}
+.gbcb-btn-primary:hover:not(:disabled) { color: #0b0d12; filter: brightness(1.1); }
+
+.gbcb-shake { animation: gbcb-shake 0.4s; }
+@keyframes gbcb-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
